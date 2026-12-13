@@ -2949,11 +2949,9 @@ export default function AdminTables() {
                         className="w-full h-full object-fill" 
                         referrerPolicy="no-referrer"
                         onError={() => setFloorPlanImgError(true)}
-                        style={{ opacity: 1.0 }}
-                      />
-                      <div 
-                        className="absolute inset-0 bg-black transition-opacity duration-300"
-                        style={{ opacity: settings?.floorPlanOpacity === 0.3 ? 0.0 : (settings?.floorPlanOpacity ?? 0.0) }} 
+                        style={{ 
+                          opacity: typeof settings?.floorPlanOpacity === 'number' ? settings.floorPlanOpacity : 1.0 
+                        }}
                       />
                     </div>
                   )}

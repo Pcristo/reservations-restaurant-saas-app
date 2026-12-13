@@ -1107,7 +1107,7 @@ export default function PublicBooking() {
       );
     } catch (error: any) {
       console.error('[handleBooking error]:', error);
-      setBookingStatus('error');
+      setBookingStatus('idle');
       const errorMsg = error?.message || '';
       if (errorMsg.includes('Monthly booking quota') || errorMsg.includes('quota')) {
         toast.error(

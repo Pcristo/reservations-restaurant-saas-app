@@ -535,11 +535,21 @@ export function useReservations(options?: UseReservationsOptions) {
     if (!isAuthorizedForCurrentContext) {
       throw new Error('Access denied: You are not authorized to delete reservations for this restaurant.');
     }
-    const res = reservations.find(r => r.id === id);
-    if (!res || !matchesTenant(res.restaurantId)) {
+    let res = reservations.find(r => r.id === id);
+    if (!res) {
+      try {
+        const snap = await getDoc(doc(db, 'reservations', id));
+        if (snap.exists()) {
+          res = { id: snap.id, ...snap.data() } as Reservation;
+        }
+      } catch (e) {}
+    }
+    if (res && res.restaurantId && !matchesTenant(res.restaurantId)) {
       throw new Error(`Unauthorized: Reservation ${id} does not belong to the current restaurant.`);
     }
-    await autoUnblockTable(res);
+    if (res) {
+      await autoUnblockTable(res);
+    }
     if (soft) {
       await updateDoc(doc(db, 'reservations', id), { isDeleted: true });
     } else {
@@ -587,8 +597,16 @@ export function useReservations(options?: UseReservationsOptions) {
 
   const forceDeleteReservation = async (id: string) => {
     if (!isAuthorizedForCurrentContext) throw new Error('Access denied.');
-    const res = reservations.find(r => r.id === id);
-    if (!res || !matchesTenant(res.restaurantId)) {
+    let res = reservations.find(r => r.id === id);
+    if (!res) {
+      try {
+        const snap = await getDoc(doc(db, 'reservations', id));
+        if (snap.exists()) {
+          res = { id: snap.id, ...snap.data() } as Reservation;
+        }
+      } catch (e) {}
+    }
+    if (res && res.restaurantId && !matchesTenant(res.restaurantId)) {
       throw new Error(`Unauthorized: Reservation ${id} does not belong to the current restaurant.`);
     }
     await deleteDoc(doc(db, 'reservations', id));

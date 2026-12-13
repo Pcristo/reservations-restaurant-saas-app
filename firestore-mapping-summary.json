@@ -1,0 +1,36 @@
+{
+  "mappingSummary": {
+    "restaurantOwnedCollections": {
+      "areas": "restaurants/{restaurantId}/areas/{areaId}",
+      "customers": "restaurants/{restaurantId}/customers/{customerId}",
+      "reservations": "restaurants/{restaurantId}/reservations/{reservationId}",
+      "settings": "restaurants/{restaurantId}/settings/{settingId}",
+      "smart_alerts": "restaurants/{restaurantId}/smart_alerts/{alertId}",
+      "tables": "restaurants/{restaurantId}/tables/{tableId}",
+      "audit_logs_tenant": "restaurants/{restaurantId}/audit_logs/{logId}",
+      "phone_verifications_tenant": "restaurants/{restaurantId}/phone_verifications/{phoneId}"
+    },
+    "platformOwnedCollections": {
+      "restaurants": "restaurants/{restaurantId}",
+      "users": "users/{userId}",
+      "plans": "plans/{planId}",
+      "platform_settings": "platform_settings/{settingId}",
+      "super_admin_invitations": "super_admin_invitations/{invitationId}",
+      "audit_logs_platform": "audit_logs/{logId}",
+      "assistance_requests": "assistance_requests/{requestId}",
+      "phone_verifications_global": "phone_verifications/{phoneId}",
+      "subscriptions": "subscriptions/{subscriptionId}",
+      "invoices": "invoices/{invoiceId}",
+      "transactions": "transactions/{transactionId}",
+      "payment_methods": "payment_methods/{methodId}",
+      "domains": "domains/{domainId}",
+      "restaurant_domains": "restaurant_domains/{domainId}",
+      "invitations": "invitations/{inviteId}"
+    }
+  },
+  "ownershipAnalysis": {
+    "assistance_requests": "Retained at root because support requests are cross-restaurant operational tickets managed by Super Admin across tenants, while carrying an optional restaurantId reference.",
+    "audit_logs": "Split into tenant-scoped audit logs under restaurants/{restaurantId}/audit_logs/{logId} for restaurant-specific actions, and platform-level root audit_logs for global super-admin actions.",
+    "phone_verifications": "Separated into global shared verifications for platform authentication/shared guest flows, and restaurant-scoped verifications when tied to specific restaurant booking verification flows."
+  }
+}
