@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { collection, onSnapshot, updateDoc, deleteDoc, doc, setDoc, getDoc, query, where, getDocs } from 'firebase/firestore';
+import toast from 'react-hot-toast';
 import { db, auth } from '../firebase';
 import { useAuth } from './useAuth';
 import { useTenantSafe } from './useTenant';
@@ -238,9 +239,11 @@ export function useCustomers() {
 
     if (soft) {
       await updateDoc(doc(db, 'customers', id), { isDeleted: true });
+      toast.success('Customer moved to recycle bin');
     } else {
       await deleteCustomerAuth(id, targetRestaurantId);
       await deleteDoc(doc(db, 'customers', id));
+      toast.success('Customer deleted successfully');
     }
   };
 
@@ -251,6 +254,7 @@ export function useCustomers() {
       throw new Error(`Unauthorized: Customer ${id} does not belong to the current restaurant.`);
     }
     await updateDoc(doc(db, 'customers', id), { isDeleted: false, isHistory: false });
+    toast.success('Customer restored successfully');
   };
 
   const moveToHistoryCustomer = async (id: string) => {
@@ -260,6 +264,7 @@ export function useCustomers() {
       throw new Error(`Unauthorized: Customer ${id} does not belong to the current restaurant.`);
     }
     await updateDoc(doc(db, 'customers', id), { isHistory: true });
+    toast.success('Customer moved to history');
   };
 
   const bulkMoveToHistoryCustomers = async (ids: string[]) => {
@@ -269,6 +274,7 @@ export function useCustomers() {
       if (!existingCust || !matchesTenant(existingCust.restaurantId)) throw new Error(`Unauthorized customer ${id}`);
       return updateDoc(doc(db, 'customers', id), { isHistory: true });
     }));
+    toast.success('Selected customers moved to history');
   };
 
   const forceDeleteCustomer = async (id: string) => {
@@ -279,6 +285,7 @@ export function useCustomers() {
     }
     await deleteCustomerAuth(id, targetRestaurantId);
     await deleteDoc(doc(db, 'customers', id));
+    toast.success('Customer permanently deleted');
   };
 
   const bulkForceDeleteCustomers = async (ids: string[]) => {
@@ -289,6 +296,7 @@ export function useCustomers() {
       await deleteCustomerAuth(id, targetRestaurantId);
       await deleteDoc(doc(db, 'customers', id));
     }));
+    toast.success('Selected customers permanently deleted');
   };
 
   const bulkRestoreCustomers = async (ids: string[]) => {

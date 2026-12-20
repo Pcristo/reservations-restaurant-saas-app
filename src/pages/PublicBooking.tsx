@@ -41,7 +41,7 @@ export default function PublicBooking() {
   const tenantCtx = useTenantSafe();
   const tenant = tenantCtx?.tenant;
   const waitlistEnabled = false;
-  const smsVerificationActive = Boolean(settings?.phoneVerificationEnabled) && isFeatureEnabled('sms_notifications') && isPackageFeatureEnabled(tenantCtx?.entitlements, 'sms');
+  const smsVerificationActive = Boolean(settings?.phoneVerificationEnabled);
   const { tables, areas = [], loading: tablesLoading } = useTables();
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
 
@@ -290,16 +290,27 @@ export default function PublicBooking() {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            restaurantId: settings?.id,
+            restaurantId: settings?.id || settings?.restaurantId || tenant?.id || 'main',
             phoneNumber: fullPhoneNumber,
             code,
             restaurantName: settings?.name || APP_CONFIG.appName,
-            
+            twilioAccountSid: (settings as any)?.twilioAccountSid || (tenant as any)?.twilioAccountSid,
+            twilioAuthToken: (settings as any)?.twilioAuthToken || (tenant as any)?.twilioAuthToken,
+            twilioPhoneNumber: (settings as any)?.twilioPhoneNumber || (tenant as any)?.twilioPhoneNumber,
           }),
         });
         resData = await response.json();
+        if (!response.ok || !resData.success) {
+          const errMsg = resData.error || (language === 'pt' ? 'Twilio não configurado ou erro ao enviar SMS. Verifique as credenciais do Twilio nas definições.' : 'Twilio not configured or error sending SMS. Check Twilio credentials in settings.');
+          toast.error(errMsg);
+          setIsSendingCode(false);
+          return;
+        }
       } catch (fetchErr) {
-        console.warn('Backend fetch failed, falling back to simulated SMS:', fetchErr);
+        console.warn('Backend fetch failed:', fetchErr);
+        toast.error(language === 'pt' ? 'Erro ao comunicar com o servidor SMS.' : 'Error communicating with SMS server.');
+        setIsSendingCode(false);
+        return;
       }
 
       setSentCode(code);
@@ -384,6 +395,52 @@ export default function PublicBooking() {
   }, [date, settings]);
 
   const isClosed = closedInfo.isClosed;
+
+  const isTimeClosed = React.useMemo(() => {
+    if (!settings || !date || !selectedTime || isClosed) return false;
+    try {
+      const eff = getEffectiveOpeningHours(date, settings);
+      if (eff.closed) return true;
+
+      const hasLunch = eff.lunch && eff.lunch.active !== false;
+      const hasDinner = eff.dinner && eff.dinner.active !== false;
+
+      if (hasLunch || hasDinner) {
+        let inLunch = false;
+        let inDinner = false;
+
+        if (hasLunch && eff.lunch) {
+          const lOpen = eff.lunch.open || '12:00';
+          const lClose = eff.lunch.close || '15:00';
+          if (selectedTime >= lOpen && selectedTime <= lClose) {
+            inLunch = true;
+          }
+        }
+
+        if (hasDinner && eff.dinner) {
+          const dOpen = eff.dinner.open || '19:00';
+          const dClose = eff.dinner.close || '23:00';
+          if (selectedTime >= dOpen && selectedTime <= dClose) {
+            inDinner = true;
+          }
+        }
+
+        if (!inLunch && !inDinner) {
+          return true;
+        }
+      } else {
+        if (eff.open && eff.close) {
+          if (selectedTime < eff.open || selectedTime > eff.close) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    } catch {
+      return false;
+    }
+  }, [date, selectedTime, settings, isClosed]);
 
   const getClosedMessage = () => {
     const todayStr = format(new Date(), 'yyyy-MM-dd');
@@ -727,6 +784,16 @@ export default function PublicBooking() {
     }
 
     setBookingStatus('submitting');
+
+    if (isClosed || isTimeClosed) {
+      const confirmMsg = language === 'pt'
+        ? 'Restaurante Fechado\n\nO restaurante está fechado a esta hora/dia. Tem a certeza que deseja fazer esta reserva?'
+        : 'Restaurant Closed\n\nThe restaurant is closed at this time. Are you sure you want to make this reservation?';
+      if (!window.confirm(confirmMsg)) {
+        setBookingStatus('idle');
+        return;
+      }
+    }
     
     try {
       const token = await executeReCaptcha('booking');
@@ -864,6 +931,7 @@ export default function PublicBooking() {
       try {
         let matchedCustomerData: any = null;
         const cleanEmail = formData.email?.trim().toLowerCase();
+        const cleanPhone = formData.phone?.trim();
 
         if (user?.id) {
           const custDoc = await getDoc(doc(db, 'customers', user.id));
@@ -873,13 +941,24 @@ export default function PublicBooking() {
           }
         }
 
-        if (!matchedCustomerData && user?.email && cleanEmail && cleanEmail === user.email.toLowerCase()) {
+        if (!matchedCustomerData && cleanEmail) {
           try {
-            const qOwn = query(collection(db, 'customers'), where('email', '==', cleanEmail), limit(1));
-            const ownSnap = await getDocs(qOwn);
-            if (!ownSnap.empty) {
-              matchedCustomerData = ownSnap.docs[0].data();
-              matchedCustomerUid = ownSnap.docs[0].id;
+            const qEmail = query(collection(db, 'customers'), where('email', '==', cleanEmail), limit(1));
+            const emailSnap = await getDocs(qEmail);
+            if (!emailSnap.empty) {
+              matchedCustomerData = emailSnap.docs[0].data();
+              matchedCustomerUid = emailSnap.docs[0].id;
+            }
+          } catch (e) {}
+        }
+
+        if (!matchedCustomerData && cleanPhone) {
+          try {
+            const qPhone = query(collection(db, 'customers'), where('phone', '==', cleanPhone), limit(1));
+            const phoneSnap = await getDocs(qPhone);
+            if (!phoneSnap.empty) {
+              matchedCustomerData = phoneSnap.docs[0].data();
+              matchedCustomerUid = phoneSnap.docs[0].id;
             }
           } catch (e) {}
         }
@@ -1014,6 +1093,33 @@ export default function PublicBooking() {
       }
 
       const addedRes = await addReservation(reservationData);
+
+      if (favoriteTablesList.length > 0) {
+        try {
+          const alertId = `alert-fav-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+          const restId = settings?.restaurantId || settings?.id || tenant?.id || 'dinemaster-bistro';
+          const isAlt = preferredTableUnavailable || needsVerifyTableNumber;
+          if (!isAlt) {
+            const alertPayload = {
+              id: alertId,
+              restaurantId: restId,
+              type: 'favorite_table_booking',
+              title: language === 'pt' ? 'Reserva Online: Cliente com Mesa Favorita' : 'Online Booking: Customer Has Favorite Table',
+              message: `Customer ${formData.name} made an online booking for ${date} at ${selectedTime} and has favorite table(s) configured. Assigned to table ${chosenTable?.name || 'Preferred'}. Please verify assignment.`,
+              severity: 'medium',
+              status: 'active',
+              relatedReservationIds: [addedRes?.id].filter(Boolean),
+              fingerprint: `fav_booking_${addedRes?.id || Date.now()}`,
+              createdAt: new Date().toISOString(),
+              bookingDate: date
+            };
+            await setDoc(doc(db, 'restaurants', restId, 'smart_alerts', alertId), alertPayload).catch(() => {});
+            await setDoc(doc(db, 'smart_alerts', alertId), alertPayload).catch(() => {});
+          }
+        } catch (alertErr) {
+          console.warn('Non-fatal smart alert creation error:', alertErr);
+        }
+      }
 
       // Send confirmation email
       try {
@@ -1854,6 +1960,19 @@ export default function PublicBooking() {
                   ? "bg-gray-900 border-gray-800 text-white" 
                   : "bg-white border-gray-100 text-gray-900"
               )}>
+                {(isClosed || isTimeClosed) && (
+                  <div className="mb-6 p-4 bg-red-50 border border-red-200 dark:bg-red-950/40 dark:border-red-900/50 rounded-xl flex items-start gap-3">
+                    <AlertCircle size={20} className="text-red-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-bold text-red-700 dark:text-red-300">
+                        {language === 'pt' ? 'Restaurante Fechado' : 'Restaurant Closed'}
+                      </p>
+                      <p className="text-xs text-red-600 dark:text-red-400 mt-0.5 leading-relaxed">
+                        {isClosed ? getClosedMessage() : (language === 'pt' ? 'O restaurante está fechado à hora selecionada. Por favor, escolha um horário dentro do horário de funcionamento.' : 'The restaurant is closed at the selected time. Please choose a time within operating hours.')}
+                      </p>
+                    </div>
+                  </div>
+                )}
                 <div className={cn(
                   "flex items-center gap-3 mb-6 border-b pb-4 transition-colors duration-300",
                   settings?.theme === 'dark' ? "border-gray-800" : "border-gray-100"
@@ -2062,10 +2181,10 @@ export default function PublicBooking() {
 
                   <button
                     type="submit"
-                    disabled={!selectedTime || bookingStatus === 'submitting' || isClosed || isDateTooFar}
+                    disabled={!selectedTime || bookingStatus === 'submitting' || isDateTooFar}
                     className={cn(
                       "w-full py-4 rounded-lg font-bold text-lg shadow-lg transition-all mt-4",
-                      !selectedTime || bookingStatus === 'submitting' || isClosed || isDateTooFar
+                      !selectedTime || bookingStatus === 'submitting' || isDateTooFar
                         ? "bg-gray-200 text-gray-400 dark:bg-gray-800 dark:text-gray-600 cursor-not-allowed shadow-none"
                         : "bg-amber-600 text-white hover:bg-amber-700 hover:shadow-amber-200 active:scale-95"
                     )}
@@ -2073,7 +2192,7 @@ export default function PublicBooking() {
                     {bookingStatus === 'submitting' ? t('common.loading') : t('public.confirm_booking')}
                   </button>
                   
-                  {(!selectedTime && !isClosed && !isDateTooFar) && (
+                  {(!selectedTime && !isClosed && !isTimeClosed && !isDateTooFar) && (
                     <p className="text-xs text-center text-gray-500 mt-2">
                       {language === 'pt' 
                         ? 'Por favor, escolha um horário.' 
@@ -2090,6 +2209,13 @@ export default function PublicBooking() {
                   {isClosed && (
                     <p className="text-xs text-center text-red-500 mt-2 font-medium">
                       {getClosedMessage()}
+                    </p>
+                  )}
+                  {isTimeClosed && !isClosed && (
+                    <p className="text-xs text-center text-red-500 mt-2 font-medium">
+                      {language === 'pt'
+                        ? 'O restaurante está fechado à hora selecionada. Por favor, escolha um horário dentro do horário de funcionamento.'
+                        : 'The restaurant is closed at the selected time. Please choose a time within operating hours.'}
                     </p>
                   )}
                 </div>

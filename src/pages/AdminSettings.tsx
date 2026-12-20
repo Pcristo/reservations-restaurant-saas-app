@@ -1287,65 +1287,33 @@ export default function AdminSettings() {
               </div>
 
               {/* SMS Phone Verification with Twilio */}
-              {smsNotificationsEnabled && (
-                !isSmsEntitled ? (
+              <div className={cn(
+                "p-4 rounded-xl border mt-3 flex items-center justify-between gap-4 transition-all duration-300",
+                settings?.theme === 'dark' ? "bg-amber-900/20 border-amber-900/50" : "bg-amber-50 border-amber-100"
+              )}>
+                <div>
+                  <h3 className={cn(
+                    "text-sm font-bold transition-colors duration-300",
+                    settings?.theme === 'dark' ? "text-amber-400" : "text-amber-900"
+                  )}>{t('settings.phone_verification') || 'SMS Phone Verification (Twilio)'}</h3>
+                  <p className={cn(
+                    "text-[10px] transition-colors duration-300",
+                    settings?.theme === 'dark' ? "text-amber-500/80" : "text-amber-700"
+                  )}>{t('settings.phone_verification_desc') || 'Require guests to verify phone number via SMS before confirming online reservations'}</p>
+                </div>
+                 <label className="relative inline-flex items-center cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    checked={formData.phoneVerificationEnabled ?? false} 
+                    onChange={(e) => setFormData({ ...formData, phoneVerificationEnabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
                   <div className={cn(
-                    "p-4 rounded-xl border mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-300",
-                    settings?.theme === 'dark' ? "bg-amber-950/20 border-amber-900/50" : "bg-amber-50/60 border-amber-200"
-                  )}>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Lock size={15} className="text-amber-600" />
-                        <h3 className="text-xs font-bold text-gray-900 dark:text-white">
-                          {t('settings.phone_verification')}
-                        </h3>
-                        <span className="text-[9px] uppercase font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600">
-                          Upgrade
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                        {language === 'pt'
-                          ? `Lembretes e Verificação SMS não estão incluídos no plano ${plan?.name || 'Starter'}. Atualize o pacote para ativar.`
-                          : `SMS Reminders and Verification are not included in the ${plan?.name || 'Starter'} package. Upgrade your package to enable.`}
-                      </p>
-                    </div>
-                    <Link
-                      to={`${adminBase}/billing`}
-                      className="px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-600 hover:bg-amber-700 text-white whitespace-nowrap self-start sm:self-auto shadow-2xs"
-                    >
-                      {language === 'pt' ? 'Mudar Plano' : 'Upgrade Plan'}
-                    </Link>
-                  </div>
-                ) : (
-                  <div className={cn(
-                    "p-4 rounded-xl border mt-3 flex items-center justify-between gap-4 transition-all duration-300",
-                    settings?.theme === 'dark' ? "bg-amber-900/20 border-amber-900/50" : "bg-amber-50 border-amber-100"
-                  )}>
-                    <div>
-                      <h3 className={cn(
-                        "text-sm font-bold transition-colors duration-300",
-                        settings?.theme === 'dark' ? "text-amber-400" : "text-amber-900"
-                      )}>{t('settings.phone_verification')}</h3>
-                      <p className={cn(
-                        "text-[10px] transition-colors duration-300",
-                        settings?.theme === 'dark' ? "text-amber-500/80" : "text-amber-700"
-                      )}>{t('settings.phone_verification_desc')}</p>
-                    </div>
-                     <label className="relative inline-flex items-center cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.phoneVerificationEnabled ?? false} 
-                        onChange={(e) => setFormData({ ...formData, phoneVerificationEnabled: e.target.checked })}
-                        className="sr-only peer"
-                      />
-                      <div className={cn(
-                        "w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600",
-                        settings?.theme === 'dark' ? "bg-gray-800 peer-focus:ring-amber-900" : "bg-gray-200 peer-focus:ring-amber-300"
-                      )}></div>
-                    </label>
-                  </div>
-                )
-              )}
+                    "w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600",
+                    settings?.theme === 'dark' ? "bg-gray-800 peer-focus:ring-amber-900" : "bg-gray-200 peer-focus:ring-amber-300"
+                  )}></div>
+                </label>
+              </div>
 
               {/* Default Phone Country Code */}
               <div className={cn(

@@ -755,6 +755,7 @@ export default function AdminCustomers() {
                       favoriteTables: editingCustomer.favoriteTables || []
                     });
                     setEditingCustomer(null);
+                    toast.success(language === 'pt' ? 'Cliente atualizado com sucesso!' : 'Customer updated successfully!');
                   } else {
                     await addCustomer(newCustomer);
                     setShowAddModal(false);
@@ -767,6 +768,7 @@ export default function AdminCustomers() {
                       isRegular: false,
                       favoriteTables: []
                     });
+                    toast.success(language === 'pt' ? 'Cliente adicionado com sucesso!' : 'Customer added successfully!');
                   }
                   setSelectedTableToAdd('');
                 } catch (err: any) {

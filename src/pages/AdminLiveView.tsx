@@ -850,16 +850,76 @@ export default function AdminLiveView() {
     }
   }, [newResData.guests, newResData.time, showNewResModal, newResData.manualSelection, newResData.name, newResData.phone, newResData.email, findCustomerForRes, selectedDate]);
 
+  const getClosedReason = (dateStr: string, timeStr: string, manualSession?: 'lunch' | 'dinner' | string) => {
+    if (!settings) return { closed: false };
+    try {
+      const dateObj = parseISO(dateStr);
+      const dayName = format(dateObj, 'EEEE');
+      
+      const eff = getEffectiveOpeningHours(dateStr, settings);
+      if (eff.closed) return { closed: true, reason: 'day', dayName };
+
+      if (!timeStr) return { closed: false };
+
+      const hasLunch = eff.lunch && eff.lunch.active !== false;
+      const hasDinner = eff.dinner && eff.dinner.active !== false;
+
+      if (hasLunch || hasDinner) {
+        let inLunch = false;
+        let inDinner = false;
+
+        if (hasLunch && eff.lunch) {
+          const lOpen = eff.lunch.open || '12:00';
+          const lClose = eff.lunch.close || '15:00';
+          if (timeStr >= lOpen && timeStr <= lClose) {
+            inLunch = true;
+          }
+        }
+
+        if (hasDinner && eff.dinner) {
+          const dOpen = eff.dinner.open || '19:00';
+          const dClose = eff.dinner.close || '23:00';
+          if (timeStr >= dOpen && timeStr <= dClose) {
+            inDinner = true;
+          }
+        }
+
+        if (!inLunch && !inDinner) {
+          if (manualSession === 'lunch' && hasLunch) {
+            inLunch = true;
+          } else if (manualSession === 'dinner' && hasDinner) {
+            inDinner = true;
+          } else {
+            return { closed: true, reason: 'time', dayName };
+          }
+        }
+      } else {
+        if (eff.open && eff.close) {
+          if (timeStr < eff.open || timeStr > eff.close) {
+            return { closed: true, reason: 'time', dayName };
+          }
+        }
+      }
+      
+      return { closed: false };
+    } catch {
+      return { closed: false };
+    }
+  };
+
   const handleNewReservation = async () => {
     let isTimeClosed = false;
     let computedSession = 'default';
 
-    if (settings && selectedDate && newResData.time) {
+    const closedStatus = getClosedReason(selectedDate, newResData.time, newResData.manualSession);
+    if (closedStatus.closed) {
+      isTimeClosed = true;
+      computedSession = closedStatus.reason === 'lunch' ? 'lunch' : closedStatus.reason === 'dinner' ? 'dinner' : getSessionFromTime(newResData.time, newResData.manualSession);
+    } else if (settings && selectedDate && newResData.time) {
       try {
         computedSession = getSessionFromTime(newResData.time, newResData.manualSession);
         if (computedSession === 'lunch' && !sessions.lunch) isTimeClosed = true;
         if (computedSession === 'dinner' && !sessions.dinner) isTimeClosed = true;
-        if (computedSession === 'default') isTimeClosed = true;
       } catch (e) {}
     }
 
@@ -3602,6 +3662,39 @@ export default function AdminLiveView() {
             </div>
             
             <div className="p-6 md:p-8 overflow-y-auto space-y-4 flex-1">
+              {(() => {
+                const closedStatus = getClosedReason(selectedDate, newResData.time, newResData.manualSession);
+                if (closedStatus.closed) {
+                  let title = language === 'pt' ? 'Restaurante Fechado' : 'Restaurant Closed';
+                  let detail = language === 'pt' 
+                    ? 'O restaurante está fechado neste dia ou horário. Tem a certeza que deseja efetuar esta reserva?' 
+                    : 'The restaurant is closed on this day or time. Are you sure you want to make this reservation?';
+
+                  if (closedStatus.reason === 'lunch') {
+                    title = language === 'pt' ? 'Restaurante Fechado ao Almoço' : 'Restaurant Closed for Lunch';
+                    detail = language === 'pt' ? 'O restaurante está fechado ao almoço.' : 'The restaurant is closed for lunch.';
+                  } else if (closedStatus.reason === 'dinner') {
+                    title = language === 'pt' ? 'Restaurante Fechado ao Jantar' : 'Restaurant Closed for Dinner';
+                    detail = language === 'pt' ? 'O restaurante está fechado ao jantar.' : 'The restaurant is closed for dinner.';
+                  } else if (closedStatus.reason === 'time') {
+                    title = language === 'pt' ? 'Restaurante Fechado neste Horário' : 'Restaurant Closed at this Time';
+                    detail = language === 'pt' 
+                      ? 'O restaurante está fechado à hora selecionada (fora do horário de funcionamento).' 
+                      : 'The restaurant is closed at the selected time (outside operating hours).';
+                  }
+
+                  return (
+                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm font-medium flex items-center gap-3 shadow-sm mb-2">
+                      <AlertTriangle size={20} className="text-amber-600 shrink-0" />
+                      <div>
+                        <p className="font-bold">{title}</p>
+                        <p className="text-xs text-amber-800 mt-0.5">{detail}</p>
+                      </div>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-2">{t('common.name')}</label>

@@ -984,9 +984,47 @@ export default function AdminReservations() {
       const eff = getEffectiveOpeningHours(dateStr, settings);
       if (eff.closed) return { closed: true, reason: 'day', dayName };
 
-      const session = getSessionFromTime(timeStr, dateStr, manualSession as 'lunch' | 'dinner' | undefined);
-      if (session === 'lunch' && eff.lunch && !eff.lunch.active) return { closed: true, reason: 'lunch', dayName };
-      if (session === 'dinner' && eff.dinner && !eff.dinner.active) return { closed: true, reason: 'dinner', dayName };
+      if (!timeStr) return { closed: false };
+
+      const hasLunch = eff.lunch && eff.lunch.active !== false;
+      const hasDinner = eff.dinner && eff.dinner.active !== false;
+
+      if (hasLunch || hasDinner) {
+        let inLunch = false;
+        let inDinner = false;
+
+        if (hasLunch && eff.lunch) {
+          const lOpen = eff.lunch.open || '12:00';
+          const lClose = eff.lunch.close || '15:00';
+          if (timeStr >= lOpen && timeStr <= lClose) {
+            inLunch = true;
+          }
+        }
+
+        if (hasDinner && eff.dinner) {
+          const dOpen = eff.dinner.open || '19:00';
+          const dClose = eff.dinner.close || '23:00';
+          if (timeStr >= dOpen && timeStr <= dClose) {
+            inDinner = true;
+          }
+        }
+
+        if (!inLunch && !inDinner) {
+          if (manualSession === 'lunch' && hasLunch) {
+            inLunch = true;
+          } else if (manualSession === 'dinner' && hasDinner) {
+            inDinner = true;
+          } else {
+            return { closed: true, reason: 'time', dayName };
+          }
+        }
+      } else {
+        if (eff.open && eff.close) {
+          if (timeStr < eff.open || timeStr > eff.close) {
+            return { closed: true, reason: 'time', dayName };
+          }
+        }
+      }
       
       return { closed: false };
     } catch {

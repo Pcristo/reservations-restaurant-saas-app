@@ -259,30 +259,54 @@ export function AppRoutes() {
 
   if (location.pathname.startsWith('/app/super-admin')) {
     return (
-      <Routes>
-        <Route
-          path="/app/super-admin"
-          element={
-            <SuperAdminRoute>
-              <SuperAdminLayout />
-            </SuperAdminRoute>
-          }
-        >
-          <Route index element={<SuperAdminDashboard />} />
-          <Route path="restaurants" element={<SuperAdminRestaurants />} />
-          <Route path="domains" element={<SuperAdminDomains />} />
-          <Route path="plans" element={<SuperAdminPlans />} />
-          <Route path="packages" element={<SuperAdminPlans />} />
-          <Route path="billing" element={<SuperAdminBilling />} />
-          <Route path="features" element={<SuperAdminFeatureFlags />} />
-          <Route path="admins" element={<SuperAdminAdmins />} />
-          <Route path="marketing" element={<SuperAdminMarketing />} />
-          <Route path="logs" element={<SuperAdminLogs />} />
-          <Route path="assistance" element={<SuperAdminAssistanceRequests />} />
-          <Route path="settings" element={<SuperAdminSettingsPage />} />
-          <Route path="*" element={<Navigate to="/app/super-admin" replace />} />
-        </Route>
-      </Routes>
+      <>
+        <Toaster position="top-right">
+          {(t) => (
+            <ToastBar toast={t}>
+              {({ icon, message }) => (
+                <>
+                  {icon}
+                  {message}
+                  {t.type !== 'loading' && (
+                    <button
+                      onClick={() => toast.dismiss(t.id)}
+                      className="p-1 rounded-full hover:bg-gray-100 transition-colors text-gray-500 hover:text-gray-700 ml-auto cursor-pointer flex items-center justify-center"
+                      aria-label="Close"
+                      id={`dismiss-toast-${t.id}`}
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </>
+              )}
+            </ToastBar>
+          )}
+        </Toaster>
+        <Routes>
+          <Route
+            path="/app/super-admin"
+            element={
+              <SuperAdminRoute>
+                <SuperAdminLayout />
+              </SuperAdminRoute>
+            }
+          >
+            <Route index element={<SuperAdminDashboard />} />
+            <Route path="restaurants" element={<SuperAdminRestaurants />} />
+            <Route path="domains" element={<SuperAdminDomains />} />
+            <Route path="plans" element={<SuperAdminPlans />} />
+            <Route path="packages" element={<SuperAdminPlans />} />
+            <Route path="billing" element={<SuperAdminBilling />} />
+            <Route path="features" element={<SuperAdminFeatureFlags />} />
+            <Route path="admins" element={<SuperAdminAdmins />} />
+            <Route path="marketing" element={<SuperAdminMarketing />} />
+            <Route path="logs" element={<SuperAdminLogs />} />
+            <Route path="assistance" element={<SuperAdminAssistanceRequests />} />
+            <Route path="settings" element={<SuperAdminSettingsPage />} />
+            <Route path="*" element={<Navigate to="/app/super-admin" replace />} />
+          </Route>
+        </Routes>
+      </>
     );
   }
 

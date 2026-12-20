@@ -337,7 +337,7 @@ export function useSmartAlerts() {
         const isPt = language === 'pt';
         const message = res.preferredTableUnavailable 
           ? (isPt 
-              ? `A reserva de ${formattedName} para ${formatDateStr(res.date)} necessita de verificação de mesa. A(s) mesa(s) preferida(s) do cliente não estava(m) disponível(eis) e foi atribuída uma mesa alternativa.`
+              ? `A reserva de ${formattedName} em ${formatDateStr(res.date)} requer verificação de mesa. As mesas preferidas do cliente estavam ocupadas e foi atribuída uma mesa alternativa.`
               : `Reservation for ${formattedName} on ${formatDateStr(res.date)} requires table verification. The customer's preferred table(s) were unavailable and an alternative table was assigned.`)
           : isMissingTable
           ? (isPt
