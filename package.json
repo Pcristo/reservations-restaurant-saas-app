@@ -6,7 +6,8 @@
   "packageManager": "bun@1.4.2",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build": "tsx build.ts",
+    "compile": "tsx build.ts",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "test": "bun test",
